@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام إدارة المدفوعات المتكامل</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', sans-serif; direction: rtl; }
+:root {
+  --bg: #0f0f0f; --surface: #1a1a1a; --surface2: #242424;
+  --border: rgba(255,255,255,0.08); --border2: rgba(255,255,255,0.15);
+  --text: #f0f0f0; --text2: #a0a0a0; --text3: #666;
+  --purple: #7c6ff7; --purple-bg: rgba(124,111,247,0.15);
+  --green: #34c77b; --green-bg: rgba(52,199,123,0.12);
+  --red: #e94f4f; --red-bg: rgba(233,79,79,0.12);
+  --amber: #f5a623; --amber-bg: rgba(245,166,35,0.12);
+  --blue: #4a9eff; --blue-bg: rgba(74,158,255,0.12);
+}
+#app { background: var(--bg); min-height: 100vh; max-width: 400px; margin: 0 auto; color: var(--text); font-size: 14px; position: relative; }
+.screen { display: none; flex-direction: column; min-height: 100vh; }
+.screen.active { display: flex; }
+
+/* Header */
+.hdr { background: var(--surface); border-bottom: 0.5px solid var(--border); padding: 14px 16px; display: flex; align-items: center; gap: 10px; }
+.hdr-back { background: none; border: none; color: var(--text2); font-size: 18px; cursor: pointer; padding: 4px; }
+.hdr h1 { font-size: 15px; font-weight: 500; flex: 1; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.user-info { font-size: 11px; color: var(--purple); background: var(--purple-bg); padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+
+/* Login Screen */
+.login-container { display: flex; flex-direction: column; gap: 16px; padding: 60px 20px; }
+.login-logo { text-align: center; font-size: 50px; margin-bottom: 10px; }
+.login-title { text-align: center; font-size: 22px; font-weight: 600; margin-bottom: 20px; color: #fff; }
+
+/* Filter bar */
+.filter-bar { padding: 12px 16px; background: var(--surface); border-bottom: 0.5px solid var(--border); }
+.filter-input { width: 100%; background: var(--surface2); border: 0.5px solid var(--border); border-radius: 8px; padding: 8px 12px; color: var(--text); font-size: 13px; direction: rtl; }
+.filter-pills { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.pill { white-space: nowrap; padding: 5px 12px; border-radius: 20px; font-size: 12px; border: 0.5px solid var(--border2); background: transparent; color: var(--text2); cursor: pointer; transition: all 0.15s; }
+.pill.active { background: var(--purple); border-color: var(--purple); color: #fff; }
+
+/* Request list */
+.req-list { flex: 1; overflow-y: auto; padding: 8px 0; }
+.req-item { padding: 14px 16px; border-bottom: 0.5px solid var(--border); cursor: pointer; transition: background 0.1s; }
+.req-item:active { background: var(--surface); }
+.req-row1 { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 6px; }
+.req-title { font-size: 13px; font-weight: 500; flex: 1; margin-left: 8px; line-height: 1.4; }
+.badge { font-size: 11px; padding: 3px 8px; border-radius: 12px; white-space: nowrap; flex-shrink: 0; }
+.badge.pending { background: var(--amber-bg); color: var(--amber); border: 0.5px solid var(--amber); }
+.badge.approved { background: var(--green-bg); color: var(--green); border: 0.5px solid var(--green); }
+.badge.rejected { background: var(--red-bg); color: var(--red); border: 0.5px solid var(--red); }
+.badge.partial { background: var(--blue-bg); color: var(--blue); border: 0.5px solid var(--blue); }
+.req-meta { font-size: 12px; color: var(--text2); }
+.req-amount { font-size: 15px; font-weight: 600; color: var(--purple); margin-top: 4px; }
+
+/* Detail screen */
+.detail-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.card { background: var(--surface); border: 0.5px solid var(--border); border-radius: 12px; padding: 14px; }
+.card-label { font-size: 11px; color: var(--text3); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+.info-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 0.5px solid var(--border); font-size: 13px; }
+.info-row:last-child { border-bottom: none; }
+.info-key { color: var(--text2); }
+.info-val { font-weight: 500; text-align: left; }
+
+/* Notes */
+textarea { width: 100%; background: var(--surface2); border: 0.5px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); font-size: 13px; direction: rtl; font-family: inherit; resize: none; min-height: 80px; }
+textarea:focus { outline: none; border-color: var(--purple); }
+
+/* Attachments */
+.attach-area { border: 1.5px dashed var(--border2); border-radius: 10px; padding: 20px; text-align: center; cursor: pointer; color: var(--text3); font-size: 13px; }
+.attach-area:hover { border-color: var(--purple); color: var(--purple); }
+.attach-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.attach-item { background: var(--surface2); border: 0.5px solid var(--border); border-radius: 8px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.attach-icon { font-size: 18px; }
+.attach-name { flex: 1; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.attach-name:hover { text-decoration: underline; color: var(--purple); }
+.attach-del { background: none; border: none; color: var(--red); cursor: pointer; font-size: 16px; padding: 0 4px; }
+
+/* Action buttons */
+.action-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 16px; background: var(--surface); border-top: 0.5px solid var(--border); }
+.btn { padding: 12px; border-radius: 10px; border: none; font-size: 14px; font-weight: 500; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.15s; font-family: inherit; }
+.btn:active { opacity: 0.7; }
+.btn-approve { background: var(--green); color: #fff; }
+.btn-reject { background: var(--red); color: #fff; }
+.btn-print { background: var(--purple); color: #fff; }
+.btn-admin { background: #3a3a3a; color: #fff; font-size: 11px; padding: 5px 8px; border-radius: 6px; cursor: pointer; border: 0.5px solid var(--border2); }
+.btn-logout { background: transparent; color: var(--red); border: 1px solid var(--red); font-size: 11px; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
+.btn-outline { background: transparent; border: 0.5px solid var(--border2); color: var(--text2); }
+.btn-full { grid-column: span 2; }
+
+.user-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--surface2); border-radius: 8px; margin-bottom: 8px; border: 0.5px solid var(--border); }
+.fab { position: fixed; bottom: 30px; left: calc(50% - 180px); width: 48px; height: 48px; border-radius: 50%; background: var(--purple); border: none; color: #fff; font-size: 22px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(124,111,247,0.4); z-index: 10; }
+@media(max-width: 400px) { .fab { left: 16px; } }
+
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--surface2); border: 0.5px solid var(--border2); border-radius: 10px; padding: 10px 20px; font-size: 13px; color: var(--text); z-index: 99; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+.toast.show { opacity: 1; }
+
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-label { font-size: 12px; color: var(--text2); }
+.form-input { background: var(--surface2); border: 0.5px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); font-size: 13px; direction: rtl; font-family: inherit; width: 100%; }
+.form-input:focus { outline: none; border-color: var(--purple); }
+
+.status-big { text-align: center; padding: 16px 0; }
+.status-badge-big { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: 500; }
+
+/* 🖨️ تنسيقات احترافية مخصصة للطباعة الفورية والمباشرة من الموبايل */
+@media print {
+  body { background: #fff !important; color: #000 !important; font-size: 12px; }
+  #app { max-width: 100% !important; background: #fff !important; }
+  .screen { display: none !important; }
+  .screen#screen-detail { display: flex !important; background: #fff !important; min-height: auto !important; }
+  .hdr, .action-bar, .attach-area, .attach-del, .btn-outline { display: none !important; }
+  .card { border: 1px solid #ccc !important; background: #fff !important; margin-bottom: 10px !important; color: #000 !important; }
+  .card-label { color: #000 !important; font-weight: bold; border-bottom: 1px solid #000; padding-bottom: 4px; }
+  .info-val { color: #000 !important; }
+  textarea { background: #fff !important; border: 1px solid #ccc !important; color: #000 !important; }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  
+  <div id="screen-login" class="screen active">
+    <div class="login-container">
+      <div class="login-logo">🏭</div>
+      <div class="login-title">تسجيل الدخول للنظام</div>
+      <div class="form-group">
+        <label class="form-label">البريد الإلكتروني</label>
+        <input class="form-input" id="login-email" type="email" placeholder="admin@app.com" style="direction: ltr; text-align: left;">
+      </div>
+      <div class="form-group">
+        <label class="form-label">كلمة المرور</label>
+        <input class="form-input" id="login-pass" type="password" placeholder="••••••••" style="direction: ltr; text-align: left;">
+      </div>
+      <button class="btn btn-approve btn-full" style="margin-top: 10px;" onclick="handleLogin()">دخول</button>
+    </div>
+  </div>
+
+  <div id="screen-list" class="screen">
+    <div class="hdr">
+      <h1 id="user-role-badge" class="user-info"></h1>
+      <span id="total-count" style="font-size:11px;color:var(--text3);"></span>
+      <button class="btn-admin" id="btn-admin-panel" onclick="showScreen('screen-users')" style="display:none; margin-right:auto;">👥 إدارة المستخدمين</button>
+      <button class="btn-logout" id="btn-logout-id" onclick="handleLogout()" style="margin-right:4px;">خروج</button>
+    </div>
+    <div class="filter-bar">
+      <input class="filter-input" id="search-input" type="text" placeholder="...بحث في العنوان أو المستفيد">
+      <div class="filter-pills" id="filter-pills">
+        <button class="pill active" data-filter="all">جميع الحالات</button>
+        <button class="pill" data-filter="pending">قيد الانتظار</button>
+        <button class="pill" data-filter="approved">موافق نهائيًا</button>
+        <button class="pill" data-filter="partial">موافق مبدئيًا</button>
+        <button class="pill" data-filter="rejected">مرفوض</button>
+      </div>
+    </div>
+    <div class="req-list" id="req-list"></div>
+    <button class="fab" id="fab-add" onclick="openNewRequest()" title="طلب جديد">+</button>
+  </div>
+
+  <div id="screen-detail" class="screen">
+    <div class="hdr">
+      <button class="hdr-back" onclick="goBack()">→</button>
+      <h1 id="detail-title">تفاصيل الطلب</h1>
+    </div>
+    <div class="detail-body" id="detail-body"></div>
+    <div class="action-bar" id="action-bar"></div>
+  </div>
+
+  <div id="screen-new" class="screen">
+    <div class="hdr">
+      <button class="hdr-back" onclick="goBack()">→</button>
+      <h1>طلب دفع جديد</h1>
+    </div>
+    <div class="detail-body">
+      <div class="card">
+        <div class="card-label">بيانات الطلب الأساسية</div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="form-group">
+            <label class="form-label">عنوان الطلب</label>
+            <input class="form-input" id="new-title" type="text" placeholder="مثال: فاتورة توريد مواد البناء">
+          </div>
+          <div class="form-group">
+            <label class="form-label">المستفيد</label>
+            <input class="form-input" id="new-beneficiary" type="text" placeholder="اسم الشركة أو المورد">
+          </div>
+          <div class="form-group">
+            <label class="form-label">المبلغ (ج.م)</label>
+            <input class="form-input" id="new-amount" type="number" placeholder="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">التصنيف</label>
+            <select class="form-input" id="new-category" style="background-color: var(--surface2); color: var(--text); border: 0.5px solid var(--border); padding: 10px; border-radius: 8px;">
+              <option>مشتريات ومواد بناء</option>
+              <option>خرسانة جاهزة</option>
+              <option>صيانة وتشغيل</option>
+              <option>رواتب وأجور</option>
+              <option>مصروفات إدارية</option>
+              <option>أخرى</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">ملاحظات</label>
+            <textarea id="new-notes" placeholder="تفاصيل الدفع أو الفاتورة..."></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">المرفقات</div>
+        <div class="attach-area" onclick="document.getElementById('new-file-input').click()">
+          <div style="font-size:24px;margin-bottom:6px;">📎</div>
+          اضغط لإضافة فاتورة أو مستند (صورة / PDF)
+        </div>
+        <input type="file" id="new-file-input" style="display:none" multiple accept="image/*,application/pdf" onchange="handleNewFiles(this)">
+        <div class="attach-list" id="new-attach-list"></div>
+      </div>
+    </div>
+    <div style="padding:16px;background:var(--surface);border-top:0.5px solid var(--border);">
+      <button class="btn btn-approve btn-full" onclick="submitNewRequest()">إرسال الطلب للاعتماد</button>
+    </div>
+  </div>
+
+  <div id="screen-users" class="screen">
+    <div class="hdr">
+      <button class="hdr-back" onclick="goBack()">→</button>
+      <h1>إدارة الصلاحيات والمستخدمين</h1>
+    </div>
+    <div class="detail-body">
+      <div class="card">
+        <div class="card-label">إنشاء مستخدم جديد (موظف / ملك)</div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="form-group">
+            <label class="form-label">الاسم الكامل</label>
+            <input class="form-input" id="user-name" type="text" placeholder="مثال: المهندس أحمد محمد">
+          </div>
+          <div class="form-group">
+            <label class="form-label">البريد الإلكتروني (المستخدم للدخول)</label>
+            <input class="form-input" id="user-email" type="email" placeholder="name@company.com" style="direction: ltr; text-align: left;">
+          </div>
+          <div class="form-group">
+            <label class="form-label">كلمة المرور</label>
+            <input class="form-input" id="user-pass" type="text" placeholder="اكتب الباسورد هنا">
+          </div>
+          <div class="form-group">
+            <label class="form-label">الصلاحية في النظام</label>
+            <select class="form-input" id="user-role" style="background-color: var(--surface2); color: var(--text); border: 0.5px solid var(--border); padding: 10px; border-radius: 8px;">
+              <option value="employee">💼 موظف (إضافة طلبات ورؤية طلباته فقط)</option>
+              <option value="owner">👑 ملك (موافقة نهائية ورفض ورؤية كل شيء)</option>
+              <option value="admin">🛠 أدمن (موافقة مبدئية وإدارة المستخدمين)</option>
+            </select>
+          </div>
+          <button class="btn btn-approve btn-full" style="margin-top:6px;" onclick="createNewUser()">+ حفظ وإضافة المستخدم</button>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="card-label">المستخدمين المسجلين حالياً بالداتا</div>
+        <div id="users-sys-list"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const today = new Date();
+const fmt = (d) => d.toLocaleDateString('ar-EG', {day:'numeric', month:'long'});
+
+let dbUsers = JSON.parse(localStorage.getItem('sys_users')) || {
+  'admin@app.com': { role: 'admin', name: 'الأدمن الرئيسي', id: 'u_admin', pass: '123456' }
+};
+
+function saveUsersToStorage() { localStorage.setItem('sys_users', JSON.stringify(dbUsers)); }
+
+let currentUser = null;
+
+let requests = JSON.parse(localStorage.getItem('sys_requests')) || [
+  { id:1, title:'طلب دفعة حديد تسليح للموقع الإنشائي', beneficiary:'شركة حديد عز', amount:450000, category:'مشتريات ومواد بناء', status:'pending', date: fmt(today), notes:'', attachments:[], createdBy: 'u_emp', createdAt: Date.now() }
+];
+
+function saveRequestsToStorage() { localStorage.setItem('sys_requests', JSON.stringify(requests)); }
+
+let nextId = requests.length ? Math.max(...requests.map(r => r.id)) + 1 : 1;
+let currentFilter = 'all';
+let currentReq = null;
+let newAttachments = [];
+
+const statusLabels = { pending:'قيد الانتظار', approved:'موافق نهائيًا', partial:'موافق مبدئيًا', rejected:'مرفوض' };
+const statusClass = { pending:'pending', approved:'approved', partial:'partial', rejected:'rejected' };
+
+function handleLogin() {
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const pass = document.getElementById('login-pass').value;
+  if(!email || !pass) { showToast('⚠ يرجى إدخال البريد وكلمة المرور'); return; }
+  
+  if(dbUsers[email] && dbUsers[email].pass === pass) {
+    currentUser = dbUsers[email];
+    showToast(`مرحباً بك: ${currentUser.name}`);
+    document.getElementById('user-role-badge').textContent = currentUser.name;
+    if(currentUser.role === 'admin') {
+      document.getElementById('btn-admin-panel').style.display = 'block';
+      document.getElementById('fab-add').style.display = 'none';
+    } else {
+      document.getElementById('btn-admin-panel').style.display = 'none';
+      document.getElementById('fab-add').style.display = 'flex';
+    }
+    renderList();
+    showScreen('screen-list');
+  } else {
+    showToast('❌ البريد أو الباسورد خطأ، أو الحساب غير مسجل!');
+  }
+}
+
+function handleLogout() {
+  currentUser = null;
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-pass').value = '';
+  showScreen('screen-login');
+  showToast('تم تسجيل الخروج بنجاح');
+}
+
+function createNewUser() {
+  const name = document.getElementById('user-name').value.trim();
+  const email = document.getElementById('user-email').value.trim().toLowerCase();
+  const pass = document.getElementById('user-pass').value.trim();
+  const role = document.getElementById('user-role').value;
+  if(!name || !email || !pass) { showToast('⚠ برجاء إدخال كافة بيانات المستخدم الجديد'); return; }
+  if(dbUsers[email]) { showToast('❌ هذا الإيميل مسجل مسبقاً لمستخدم آخر!'); return; }
+  
+  dbUsers[email] = { role, name, id: 'u_' + Date.now(), pass };
+  saveUsersToStorage();
+  showToast(`✓ تم إنشاء حساب (${name}) بنجاح`);
+  document.getElementById('user-name').value = '';
+  document.getElementById('user-email').value = '';
+  document.getElementById('user-pass').value = '';
+  renderSystemUsers();
+}
+
+function renderSystemUsers() {
+  const el = document.getElementById('users-sys-list');
+  let html = '';
+  for(let key in dbUsers) {
+    const u = dbUsers[key];
+    let rName = u.role === 'admin' ? 'أدمن' : (u.role === 'owner' ? 'ملك / صاحب مصنع' : 'موظف موقع');
+    html += `<div class="user-row"><div><strong style="color:#fff">${u.name}</strong><br><span style="font-size:11px;color:var(--text2)">${key}</span></div><span class="user-info">${rName}</span></div>`;
+  }
+  el.innerHTML = html;
+}
+
+function renderList() {
+  const search = document.getElementById('search-input').value.toLowerCase();
+  let filtered = requests.filter(r => {
+    const matchFilter = currentFilter === 'all' || r.status === currentFilter;
+    const matchSearch = !search || r.title.toLowerCase().includes(search) || r.beneficiary.toLowerCase().includes(search);
+    const matchUser = currentUser.role === 'employee' ? r.createdBy === currentUser.id : true;
+    return matchFilter && matchSearch && matchUser;
+  });
+  
+  const el = document.getElementById('req-list');
+  document.getElementById('total-count').textContent = filtered.length + ' طلب';
+  if(filtered.length === 0) {
+    el.innerHTML = `<div style="text-align:center;color:var(--text3);margin-top:40px;">لا توجد طلبات دفع حالية هنا</div>`;
+    return;
+  }
+  
+  el.innerHTML = filtered.map(r => `
+    <div class="req-item" onclick="openDetail(${r.id})">
+      <div class="req-row1"><span class="req-title">${r.title}</span><span class="badge ${statusClass[r.status]}">${statusLabels[r.status]}</span></div>
+      <div class="req-meta">المستفيد: ${r.beneficiary}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+        <span class="req-amount">${r.amount.toLocaleString('ar-EG')} ج.م</span>
+        <span style="font-size:11px;color:var(--text3)">${r.date}${r.attachments.length ? ' · 📎 '+r.attachments.length : ''}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function openDetail(id) {
+  currentReq = requests.find(r => r.id === id);
+  document.getElementById('detail-title').textContent = 'تفاصيل اعتماد الدفع';
+  const body = document.getElementById('detail-body');
+  const canEditNotes = currentUser.role === 'owner' || currentUser.role === 'admin';
+  
+  body.innerHTML = `
+    <div class="status-big"><span class="status-badge-big badge ${statusClass[currentReq.status]}" style="font-size:14px;padding:10px 20px;">${statusLabels[currentReq.status]}</span></div>
+    <div class="card">
+      <div class="card-label">بيانات إيصال الطلب</div>
+      <div class="info-row"><span class="info-key">عنوان البند</span><span class="info-val" style="max-width:60%;text-align:right;font-size:12px">${currentReq.title}</span></div>
+      <div class="info-row"><span class="info-key">الجهة المستفيدة</span><span class="info-val">${currentReq.beneficiary}</span></div>
+      <div class="info-row"><span class="info-key">قيمة المبلغ</span><span class="info-val" style="color:var(--purple);font-size:16px">${currentReq.amount.toLocaleString('ar-EG')} ج.م</span></div>
+      <div class="info-row"><span class="info-key">التصنيف البنكي</span><span class="info-val">${currentReq.category}</span></div>
+      <div class="info-row"><span class="info-key">تاريخ الإرسال</span><span class="info-val">${currentReq.date}</span></div>
+    </div>
+    <div class="card">
+      <div class="card-label">الملاحظات واعتمادات الإدارة</div>
+      <textarea id="notes-field" placeholder="دون أسباب الرفض أو شروط الموافقة والتعديل المالي..." ${!canEditNotes ? 'disabled' : ''}>${currentReq.notes}</textarea>
+      ${canEditNotes ? `<button class="btn btn-outline" style="margin-top:8px;width:100%;font-size:12px" onclick="saveNotes()">تحديث وحفظ الملاحظات ✓</button>` : ''}
+    </div>
+    <div class="card">
+      <div class="card-label">المرفقات والفواتير الدامجة (${currentReq.attachments.length})</div>
+      <div class="attach-area" onclick="document.getElementById('file-input').click()">
+        <div style="font-size:20px;margin-bottom:4px;">📎</div>اضغط لرفع مرفقات جديدة للطلب
+      </div>
+      <input type="file" id="file-input" style="display:none" multiple accept="image/*,application/pdf" onchange="handleFiles(this)">
+      <div class="attach-list" id="attach-list">${renderAttachments()}</div>
+    </div>
+  `;
+  
+  const bar = document.getElementById('action-bar');
+  bar.innerHTML = ''; 
+  
+  if (currentUser.role === 'owner') {
+    if (currentReq.status === 'pending' || currentReq.status === 'partial') {
+      bar.innerHTML = `
+        <button class="btn btn-approve" onclick="approveRequest()">✓ اعتماد وموافقة نهائية</button>
+        <button class="btn btn-reject" onclick="rejectRequest()">✗ رفض الطلب</button>
+        <button class="btn btn-print btn-full" onclick="printRequest()">🖨️ طباعة الأمر فوراُ</button>
+      `;
+    } else {
+      bar.innerHTML = `<button class="btn btn-print btn-full" onclick="printRequest()">🖨️ طباعة مستند الاعتماد</button>`;
+    }
+  } 
+  else if (currentUser.role === 'admin') {
+    if (currentReq.status === 'pending') {
+      bar.innerHTML = `
+        <button class="btn btn-approve" style="background:var(--blue);" onclick="partialApprove()">✓ موافقة مبدئية</button>
+        <button class="btn btn-reject" onclick="rejectRequest()">✗ رفض الطلب</button>
+        <button class="btn btn-print btn-full" onclick="printRequest()">🖨️ طباعة الطلب</button>
+      `;
+    } else {
+      bar.innerHTML = `<button class="btn btn-print btn-full" onclick="printRequest()">🖨️ طباعة</button>`;
+    }
+  } 
+  else if (currentUser.role === 'employee') {
+    bar.innerHTML = `<button class="btn btn-print btn-full" onclick="printRequest()">🖨️ طباعة تفاصيل طلب الدفع</button>`;
+  }
+  showScreen('screen-detail');
+}
+
+function renderAttachments() {
+  if (!currentReq.attachments.length) return '<div style="text-align:center;color:var(--text3);font-size:12px;padding:8px 0">لا توجد فواتير مرفوعة لهذا الطلب</div>';
+  return currentReq.attachments.map((a,i) => `
+    <div class="attach-item">
+      <span class="attach-icon">${a.type.includes('pdf') ? '📄' : '🖼️'}</span>
+      <a href="${a.data}" target="_blank" class="attach-name" title="اضغط لفتح المرفق">${a.name}</a>
+      <span style="font-size:11px;color:var(--text3)">(${a.size})</span>
+      <button class="attach-del" onclick="removeAttach(${i})">×</button>
+    </div>
+  `).join('');
+}
+
+// 🌐 قراءة وتحويل الملفات لرابط نصي دائم (Base64) لحل مشكلة رؤية الصور بين الأجهزة
+function handleFiles(input) {
+  Array.from(input.files).forEach(f => {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      currentReq.attachments.push({ name: f.name, type: f.type, size: formatSize(f.size), data: e.target.result });
+      saveRequestsToStorage();
+      document.getElementById('attach-list').innerHTML = renderAttachments();
+    };
+    reader.readAsDataURL(f);
+  });
+  showToast('تم رفع المستندات بنجاح');
+  input.value = '';
+}
+
+function removeAttach(i) {
+  currentReq.attachments.splice(i, 1);
+  saveRequestsToStorage();
+  document.getElementById('attach-list').innerHTML = renderAttachments();
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return Math.round(bytes/1024) + ' KB';
+  return (bytes/1048576).toFixed(1) + ' MB';
+}
+
+function saveNotes() {
+  currentReq.notes = document.getElementById('notes-field').value;
+  saveRequestsToStorage();
+  showToast('تم تعديل وحفظ بند الملاحظات بنجاح ✓');
+}
+
+function approveRequest() {
+  currentReq.status = 'approved';
+  saveRequestsToStorage();
+  showToast('✓ تمت الموافقة النهائية بنجاح');
+  renderList();
+  setTimeout(() => openDetail(currentReq.id), 300);
+}
+
+function rejectRequest() {
+  const note = document.getElementById('notes-field').value;
+  if (!note.trim()) { showToast('⚠ يرجى توضيح سبب الرفض في خانة الملاحظات أولاً'); return; }
+  currentReq.notes = note;
+  currentReq.status = 'rejected';
+  saveRequestsToStorage();
+  showToast('تم رفض هذا الطلب وإخطار الموظف');
+  renderList();
+  setTimeout(() => openDetail(currentReq.id), 300);
+}
+
+function partialApprove() {
+  currentReq.status = 'partial';
+  saveRequestsToStorage();
+  showToast('تم منح الموافقة المبدئية وتحويل الطلب للمالك');
+  renderList();
+  setTimeout(() => openDetail(currentReq.id), 300);
+}
+
+function openNewRequest() {
+  newAttachments = [];
+  document.getElementById('new-title').value = '';
+  document.getElementById('new-beneficiary').value = '';
+  document.getElementById('new-amount').value = '';
+  document.getElementById('new-notes').value = '';
+  document.getElementById('new-attach-list').innerHTML = '';
+  showScreen('screen-new');
+}
+
+function handleNewFiles(input) {
+  Array.from(input.files).forEach(f => {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      newAttachments.push({ name: f.name, type: f.type, size: formatSize(f.size), data: e.target.result });
+      document.getElementById('new-attach-list').innerHTML = newAttachments.map((a,i) => `
+        <div class="attach-item">
+          <span class="attach-icon">${a.type.includes('pdf') ? '📄' : '🖼️'}</span>
+          <span class="attach-name">${a.name}</span>
+        </div>
+      `).join('');
+    };
+    reader.readAsDataURL(f);
+  });
+  input.value = '';
+}
+
+function submitNewRequest() {
+  const title = document.getElementById('new-title').value.trim();
+  const ben = document.getElementById('new-beneficiary').value.trim();
+  const amt = parseFloat(document.getElementById('new-amount').value);
+  const cat = document.getElementById('new-category').value;
+  const notes = document.getElementById('new-notes').value.trim();
+  if (!title || !ben || !amt) { showToast('⚠ يرجى ملء جميع الحقول الأساسية لإنشاء الطلب'); return; }
+  
+  requests.unshift({
+    id: nextId++, title, beneficiary: ben, amount: amt, category: cat,
+    status: 'pending', date: fmt(today), notes, attachments: [...newAttachments],
+    createdBy: currentUser.id, createdAt: Date.now()
+  });
+  
+  saveRequestsToStorage();
+  renderList();
+  showToast('✓ تم إرسال طلب الدفع بنجاح وهو قيد الانتظار');
+  goBack();
+}
+
+function goBack() { renderList(); showScreen('screen-list'); }
+
+// 🖨️ نظام الطباعة الفورية الجديد للموبايل والكمبيوتر بدون استدعاء نوافذ خارجية
+function printRequest() {
+  window.print();
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(id === 'screen-users') { renderSystemUsers(); }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+document.querySelectorAll('.pill').forEach(p => {
+  p.addEventListener('click', () => {
+    document.querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    currentFilter = p.dataset.filter;
+    renderList();
+  });
+});
+document.getElementById('search-input').addEventListener('input', renderList);
+</script>
+</body>
+</html>
